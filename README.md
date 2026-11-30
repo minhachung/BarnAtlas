@@ -108,12 +108,3 @@ That's what BarnAtlas is about.
 BarnAtlas is currently an independent project in development.
 I'm continuing to experiment with its features, design, and
 overall experience.
-
-## Author
-
-Minha Chung  
-Duke University | Mathematics & Computer Science
-
----
-
-*One barn at a time.*
