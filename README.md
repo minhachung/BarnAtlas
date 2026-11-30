@@ -73,38 +73,3 @@ A little corner of the hockey world that's yours.
 | HTML/CSS | User interface |
 | MapLibre GL JS | Interactive mapping |
 | OpenFreeMap | Map tiles |
-
-## Roadmap
-
-- [ ] Expand the rink database across North America
-- [ ] Improve rink search and filtering
-- [ ] Develop community-driven rink ratings
-- [ ] Expand digital passport features
-- [ ] Introduce personalized rink recommendations
-- [ ] Add tournament and road trip planning
-- [ ] Develop community features
-- [ ] Improve mobile accessibility
-- [ ] Launch publicly
-
-## Why BarnAtlas?
-
-In hockey, a rink is often called a "barn."
-
-Some are beautiful. Some are freezing. Some have questionable
-locker rooms. Some hold memories that stay with you long after
-you leave the ice.
-
-I wanted to create a place where those experiences could be
-discovered, shared, and remembered.
-
-Hockey is about more than what happens on the ice. It's also
-about the places it takes you and the people you meet along
-the way.
-
-That's what BarnAtlas is about.
-
-## Project Status
-
-BarnAtlas is currently an independent project in development.
-I'm continuing to experiment with its features, design, and
-overall experience.
