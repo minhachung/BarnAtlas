@@ -14,6 +14,9 @@ class APITest(unittest.TestCase):
         cls.http=ThreadingHTTPServer(('127.0.0.1',0),server.Handler)
         cls.base=f'http://127.0.0.1:{cls.http.server_address[1]}'
         cls.thread=threading.Thread(target=cls.http.serve_forever,daemon=True);cls.thread.start()
+        cls.cookie=None
+        req=urllib.request.Request(cls.base+'/api/signup',data=json.dumps(dict(username='test_player',password='five-hole-2026')).encode(),method='POST',headers={'Content-Type':'application/json'})
+        with urllib.request.urlopen(req,timeout=5) as resp: cls.cookie=resp.headers['Set-Cookie'].split(';')[0]
 
     @classmethod
     def tearDownClass(cls):
@@ -23,6 +26,7 @@ class APITest(unittest.TestCase):
         data=json.dumps(body).encode() if body is not None else None
         req=urllib.request.Request(self.base+path,data=data,method=method)
         if data:req.add_header('Content-Type','application/json')
+        if self.cookie:req.add_header('Cookie',self.cookie)
         with urllib.request.urlopen(req,timeout=5) as resp:
             return json.loads(resp.read()),resp.status
 

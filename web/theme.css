@@ -161,3 +161,18 @@ button.led-tile{cursor:pointer}button.led-tile:hover{border-color:var(--accent)}
 @media(prefers-reduced-motion:reduce){.card3d-inner{transition:none}}
 /* On phones the tab bar is fixed to the bottom; a backdrop-filter on the header would trap it at the top. */
 @media(max-width:820px){.topbar{backdrop-filter:none;background:#061428f5}.passport-banner:after{display:none}}
+
+/* Accounts */
+.user-chip.signed-out{width:auto;height:38px;border-radius:12px;border-width:1px;padding:0 14px}
+.user-chip.signed-out>span{font:800 12px 'DM Sans',sans-serif;letter-spacing:.02em}
+.auth-tabs{display:flex;gap:6px;padding:5px;margin:0 0 18px;border:1px solid var(--line);border-radius:14px;background:#06142899}
+.auth-tabs button{flex:1;border:0;background:transparent;color:var(--soft);font-weight:800;font-size:12px;padding:10px;border-radius:10px}
+.auth-tabs button.on{background:var(--accent);color:#04203f}
+.auth-modal .form-field{margin-bottom:14px}
+.account-gate{min-height:340px}.account-gate>div:first-child{max-width:560px}.account-gate:after{display:none}
+.account-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.account-row small{display:block;font-size:9px;font-weight:900;letter-spacing:.16em;color:var(--soft)}
+.account-row strong{font:700 17px 'Space Grotesk',sans-serif;color:var(--text)}
+.account-row-actions{display:flex;align-items:center;gap:14px}
+.danger-link{color:#ff8f8f}.danger-link:hover{color:#ffb4b4}
+.danger-btn{background:#e5484d;border-color:#e5484d;color:#fff}.danger-btn:hover{background:#f2666a}

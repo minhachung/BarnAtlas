@@ -22,6 +22,16 @@ A working early-stage hockey rink discovery and travel-passport web app.
 
 Everything honours `prefers-reduced-motion`, and if WebGL or the CDN is unavailable the page falls back to the static illustration and a simplified map. The two preview PNGs below are from V0.2 and no longer match the app.
 
+## Accounts
+
+Anyone can browse the map, reviews and community feed. Stamping a barn, reviewing, commenting, reporting amenities, adding rinks or hotels, and the passport and player-card pages need an account (username + password, created from the **Log in** button).
+
+- Passwords are stored only as salted scrypt hashes; session tokens are stored only as SHA-256 hashes. The session cookie is `HttpOnly`, `SameSite=Lax`, lasts 30 days, and is marked `Secure` when the request arrives over HTTPS (via `X-Forwarded-Proto`).
+- Writes are refused unless they are JSON and come from the same site. Sign-up and log-in are limited to 10 attempts per 5 minutes per address. Behind a reverse proxy you control, set `BARNATLAS_TRUST_PROXY=1` so the limit uses the visitor's address rather than the proxy's.
+- The first account created on a database that predates accounts inherits whatever the old shared "local player" had stamped and written.
+- An account can be deleted from the player-card page, which removes its stamps, reviews, comments and reports.
+- **Not included yet:** password reset (needs an email service), email verification, age-gating or parental consent, and content moderation. Do these before inviting the public, especially younger players.
+
 ## Run the app
 
 Requires **Python 3.10+**. The web app and database server have **no mandatory pip or npm packages**.
@@ -116,9 +126,12 @@ The Python tests cover the API and both importers; the Node tests cover the map-
 ```
 BarnAtlas/
 ├── server.py                  # HTTP + SQLite API
+├── auth.py                    # password hashing, session tokens, rate limiter
+├── accounts.py                # users and sessions in the database
 ├── web/
 │   ├── index.html            # app shell
 │   ├── app.js                # pages, search, passport, reviews, forms
+│   ├── account.js            # log-in / sign-up / delete-account screens
 │   ├── arena3d.js, arena-parts.js, arena-actors.js   # the live 3D arena
 │   ├── map3d.js, geo3d.js    # globe, satellite, terrain, 3D rink towers
 │   ├── scroll3d.js, scrollmath.js, scroll3d.css      # scroll journey and depth
@@ -134,7 +147,7 @@ BarnAtlas/
 │   ├── import_qlever.py      # all named US rinks from OpenStreetMap (used for V0.3)
 │   └── import_overpass.py    # same, via the Overpass API
 ├── tests/
-│   ├── test_api.py, test_qlever.py, test_overpass.py
+│   ├── test_api.py, test_auth.py, test_qlever.py, test_overpass.py
 │   └── geo3d.test.mjs, scrollmath.test.mjs
 ├── preview-v02-explore.png     # illustrative layout comp, not a browser screenshot
 ├── preview-v02-passport.png    # illustrative layout comp, not a browser screenshot

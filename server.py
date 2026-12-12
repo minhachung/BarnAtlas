@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BarnAtlas local MVP API. Python standard library only. See README before public deployment."""
+"""BarnAtlas API with accounts. Python standard library only. See SETUP.md before public deployment."""
 import json, os, re, sqlite3, time, uuid, math, threading
 from pathlib import Path
 from contextlib import contextmanager
@@ -7,12 +7,18 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, quote
 from urllib.request import Request, urlopen
+from http.cookies import SimpleCookie, CookieError
+
+import accounts
+import auth
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 DATA = ROOT / 'data'
 DB_PATH = Path(os.environ.get('BARNATLAS_DB', str(DATA / 'barnatlas.sqlite3')))
-USER_ID = 'local-player'
+AUTH_ATTEMPTS, AUTH_WINDOW_SECONDS = 10, 300  # sign-up / log-in attempts allowed per address
+AUTH_LIMITER = auth.RateLimiter(AUTH_ATTEMPTS, AUTH_WINDOW_SECONDS)
+TRUST_PROXY = os.environ.get('BARNATLAS_TRUST_PROXY') == '1'  # set only behind a reverse proxy you control
 LOCK = threading.RLock()
 AMENITIES = ('womens_locker','parking','water','food','pro_shop','sharpening','coldness')
 
@@ -83,8 +89,7 @@ def init_db():
             stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),
             body TEXT NOT NULL, created_at TEXT NOT NULL);
         ''')
-        db.execute('INSERT OR IGNORE INTO profile (id,handle,age_group,gender,teams,position,shoots,bio,private) VALUES (?,?,?,?,?,?,?,?,?)',
-                   (USER_ID, 'barntraveler', '', '', '', '', '', 'Collecting memories, one barn at a time.', 0))
+        db.executescript(accounts.SCHEMA)
         if db.execute('SELECT COUNT(*) FROM rinks').fetchone()[0] == 0:
             seeds = json.loads((DATA / 'starter_rinks.json').read_text())
             for i, rink in enumerate(seeds):
@@ -92,13 +97,13 @@ def init_db():
                            ('starter-'+str(i+1),rink['name'],rink['city'],rink['state'],rink['lat'],rink['lon'],'starter',str(i+1),now()))
 
 
-def rink_items(db):
+def rink_items(db, user_id=''):
     items = [dict(x) for x in db.execute('''
         SELECT r.*, ROUND(AVG(v.stars),1) AS rating, COUNT(v.id) AS review_count,
         (SELECT COUNT(*) FROM visits WHERE rink_id=r.id AND user_id=?) AS visit_count,
         (SELECT COUNT(*) FROM hotels WHERE rink_id=r.id) AS hotel_count
         FROM rinks r LEFT JOIN reviews v ON v.rink_id=r.id
-        GROUP BY r.id ORDER BY r.name COLLATE NOCASE''',(USER_ID,)).fetchall()]
+        GROUP BY r.id ORDER BY r.name COLLATE NOCASE''',(user_id,)).fetchall()]
     # Precompute filters from community reports; unknown is never treated as yes.
     votes = {}
     for x in db.execute('SELECT rink_id,amenity,value,COUNT(*) n FROM amenity_votes GROUP BY rink_id,amenity,value'):
@@ -214,18 +219,34 @@ def number_in(obj,key,lo,hi):
 def safeid(): return uuid.uuid4().hex
 
 
+PRIVATE_HANDLE = 'Private player'
+AUTHOR_HANDLE = f"CASE WHEN p.private=1 THEN '{PRIVATE_HANDLE}' ELSE p.handle END AS handle"  # constant SQL, no user input
+
+
+def public_rows(rows):
+    """Rows as dicts without the internal account id."""
+    return [{k:v for k,v in dict(row).items() if k!='user_id'} for row in rows]
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt,*args):
         if not self.path.startswith('/api'): return
         super().log_message(fmt,*args)
 
-    def send_json(self,obj,status=200):
+    def send_json(self,obj,status=200,cookie=None):
         body=json.dumps(obj,ensure_ascii=False,allow_nan=False).encode()
         self.send_response(status)
+        if cookie: self.send_header('Set-Cookie',cookie)
         self.send_header('Content-Type','application/json; charset=utf-8')
         self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-store')
+        self.send_security_headers()
         self.end_headers(); self.wfile.write(body)
+
+    def send_security_headers(self):
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('X-Frame-Options','DENY')  # no other site may embed BarnAtlas (clickjacking)
+        self.send_header('Referrer-Policy','same-origin')
 
     def send_asset(self,path):
         file=WEB / (path or 'index.html')
@@ -236,7 +257,68 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header('Content-Type',types.get(file.suffix,'application/octet-stream'))
         self.send_header('Content-Length',str(len(body)))
         self.send_header('Cache-Control','no-cache')  # always revalidate so edits to web/ show up on reload
+        self.send_security_headers()
         self.end_headers(); self.wfile.write(body)
+
+    def session_token(self):
+        try: morsel=SimpleCookie(self.headers.get('Cookie','')).get(auth.SESSION_COOKIE)
+        except CookieError: return None
+        return morsel.value if morsel else None
+
+    def current_user(self):
+        token=self.session_token()
+        if not token: return None
+        with get_db() as db: return accounts.user_for_token(db,token)
+
+    def require_user(self):
+        user=self.current_user()
+        if user is None: raise APIError(401,'Log in or create an account to do that')
+        return user
+
+    def session_cookie(self,token,max_age=auth.SESSION_SECONDS):
+        secure='; Secure' if self.headers.get('X-Forwarded-Proto','').split(',')[0].strip()=='https' else ''
+        return f'{auth.SESSION_COOKIE}={token}; Path=/; Max-Age={max_age}; HttpOnly; SameSite=Lax{secure}'
+
+    def client_address_key(self):
+        forwarded=self.headers.get('X-Forwarded-For','') if TRUST_PROXY else ''
+        # Proxies append the real caller on the right; anything further left is whatever the caller typed.
+        return forwarded.split(',')[-1].strip() or self.client_address[0]
+
+    def check_same_site(self):
+        """Refuse writes sent by another website or as a plain form (cross-site request forgery)."""
+        origin=self.headers.get('Origin')
+        if origin and urlparse(origin).netloc!=self.headers.get('Host',''): raise APIError(403,'Cross-site requests are not allowed')
+        if not self.headers.get('Content-Type','').lower().startswith('application/json'): raise APIError(415,'Send JSON')
+
+    def route_account(self,path,obj,timestamp):
+        """Sign-up, log-in, log-out and account deletion. Returns True when it handled the request."""
+        if path in ('/api/signup','/api/login') and not AUTH_LIMITER.allow(self.client_address_key()):
+            raise APIError(429,'Too many attempts. Wait a few minutes and try again.')
+        if path=='/api/signup':
+            try: username=auth.clean_username(obj.get('username')); password=auth.check_password(obj.get('password'))
+            except ValueError as e: raise APIError(400,str(e))
+            with get_db() as db:
+                try: user=accounts.create_user(db,username,password,timestamp)
+                except accounts.NameTaken: raise APIError(409,'That username is taken')
+                token=accounts.open_session(db,user['id'])
+            self.send_json({'user':{'username':user['username']}},201,self.session_cookie(token)); return True
+        if path=='/api/login':
+            with get_db() as db:
+                user=accounts.check_login(db,obj.get('username'),obj.get('password'))
+                if user is None: raise APIError(401,'Wrong username or password')
+                token=accounts.open_session(db,user['id'])
+            self.send_json({'user':{'username':user['username']}},200,self.session_cookie(token)); return True
+        if path=='/api/logout':
+            with get_db() as db: accounts.close_session(db,self.session_token())
+            self.send_json({'ok':True},200,self.session_cookie('',0)); return True
+        if path=='/api/account/delete':
+            user=self.require_user()
+            if not AUTH_LIMITER.allow('delete:'+user['id']): raise APIError(429,'Too many attempts. Wait a few minutes and try again.')
+            with get_db() as db:
+                if not accounts.password_matches(db,user['id'],obj.get('password')): raise APIError(401,'Wrong password')
+                accounts.delete_user(db,user['id'])
+            self.send_json({'ok':True},200,self.session_cookie('',0)); return True
+        return False
 
     def read_json(self):
         try:
@@ -255,8 +337,12 @@ class Handler(BaseHTTPRequestHandler):
     def route_get(self):
         p=urlparse(self.path); path=p.path
         qs=parse_qs(p.query)
+        if path=='/api/me':
+            user=self.current_user()
+            self.send_json({'user':{'username':user['username']} if user else None}); return
         if path=='/api/rinks':
-            with get_db() as db: self.send_json({'rinks':rink_items(db),'count':db.execute('SELECT COUNT(*) FROM rinks').fetchone()[0]})
+            user=self.current_user()
+            with get_db() as db: self.send_json({'rinks':rink_items(db,user['id'] if user else ''),'count':db.execute('SELECT COUNT(*) FROM rinks').fetchone()[0]})
             return
         if path=='/api/stats':
             with get_db() as db:
@@ -282,12 +368,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({'activity':[dict(x) for x in rows]})
             return
         if path=='/api/profile':
-            with get_db() as db:self.send_json(dict(db.execute('SELECT * FROM profile WHERE id=?',(USER_ID,)).fetchone()))
+            user=self.require_user()
+            with get_db() as db:
+                row=dict(db.execute('SELECT * FROM profile WHERE id=?',(user['id'],)).fetchone())
+            self.send_json({k:v for k,v in row.items() if k!='id'}|{'username':user['username']})
             return
         if path=='/api/passport':
+            user=self.require_user()
             with get_db() as db:
-                self.send_json({'visits':[dict(x) for x in db.execute('''SELECT v.*,r.name,r.city,r.state,r.lat,r.lon
-                FROM visits v JOIN rinks r ON r.id=v.rink_id WHERE v.user_id=? ORDER BY v.date,v.created_at''',(USER_ID,))]})
+                self.send_json({'visits':public_rows(db.execute('''SELECT v.*,r.name,r.city,r.state,r.lat,r.lon
+                FROM visits v JOIN rinks r ON r.id=v.rink_id WHERE v.user_id=? ORDER BY v.date,v.created_at''',(user['id'],)))})
             return
         m=re.fullmatch(r'/api/rinks/([^/]+)(?:/(reviews|comments|amenities|hotels))?',path)
         if m:
@@ -303,21 +393,22 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(obj); return
                 if sub=='amenities': self.send_json({'amenities':get_amenities(db,rid)}); return
                 if sub=='reviews':
-                    self.send_json({'reviews':[dict(x) for x in db.execute('''SELECT v.*,p.handle FROM reviews v JOIN profile p ON p.id=v.user_id
-                         WHERE v.rink_id=? ORDER BY v.created_at DESC''',(rid,))]});return
+                    self.send_json({'reviews':public_rows(db.execute(f'''SELECT v.*,{AUTHOR_HANDLE} FROM reviews v JOIN profile p ON p.id=v.user_id
+                         WHERE v.rink_id=? ORDER BY v.created_at DESC''',(rid,)))});return
                 if sub=='comments':
-                    self.send_json({'comments':[dict(x) for x in db.execute('''SELECT c.*,p.handle FROM comments c JOIN profile p ON p.id=c.user_id
-                         WHERE c.rink_id=? ORDER BY c.created_at DESC''',(rid,))]});return
+                    self.send_json({'comments':public_rows(db.execute(f'''SELECT c.*,{AUTHOR_HANDLE} FROM comments c JOIN profile p ON p.id=c.user_id
+                         WHERE c.rink_id=? ORDER BY c.created_at DESC''',(rid,)))});return
                 if sub=='hotels':
                     hotels=nearby_hotels(db,rid)
                     if qs.get('load',['0'])[0]=='1' and not hotels:
+                        self.require_user()  # the lookup calls an outside service, so it is not open to anonymous callers
                         hotels=import_hotels_for_rink(rid)
                     self.send_json({'hotels':hotels});return
         m=re.fullmatch(r'/api/hotels/([^/]+)/reviews',path)
         if m:
             with get_db() as db:
-                self.send_json({'reviews':[dict(x) for x in db.execute('''SELECT v.*,p.handle FROM hotel_reviews v
-                    JOIN profile p ON p.id=v.user_id WHERE hotel_id=? ORDER BY created_at DESC''',(m[1],))]})
+                self.send_json({'reviews':public_rows(db.execute(f'''SELECT v.*,{AUTHOR_HANDLE} FROM hotel_reviews v
+                    JOIN profile p ON p.id=v.user_id WHERE hotel_id=? ORDER BY created_at DESC''',(m[1],)))})
             return
         if path=='/' or not path.startswith('/api/'):
             self.send_asset(path.lstrip('/'));return
@@ -329,7 +420,9 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:print('ERROR',e);self.send_json({'error':'Internal server error'},500)
 
     def route_post(self):
-        path=urlparse(self.path).path; obj=self.read_json(); timestamp=now()
+        path=urlparse(self.path).path; self.check_same_site(); obj=self.read_json(); timestamp=now()
+        if self.route_account(path,obj,timestamp): return
+        uid=self.require_user()['id']
         if path=='/api/rinks':
             name=clean_string(obj,'name',160,True);city=clean_string(obj,'city',100,True);state=clean_string(obj,'state',2,True).upper()
             try:lat=float(obj['lat']);lon=float(obj['lon'])
@@ -344,9 +437,11 @@ class Handler(BaseHTTPRequestHandler):
             fields=['handle','age_group','gender','teams','position','shoots','bio']
             vals=[clean_string(obj,f,600 if f=='bio' else 140) for f in fields]
             priv=1 if obj.get('private') else 0
-            if not re.fullmatch(r'[\w.-]{2,32}',vals[0]): raise APIError(400,'Handle must be 2–32 characters, letters/numbers/underscore/dot/hyphen')
+            if not re.fullmatch(r'[A-Za-z0-9_.-]{2,32}',vals[0]): raise APIError(400,'Display name must be 2–32 characters: letters, numbers, underscore, dot or hyphen')
             with get_db() as db:
-                db.execute('''UPDATE profile SET handle=?,age_group=?,gender=?,teams=?,position=?,shoots=?,bio=?,private=? WHERE id=?''',(*vals,priv,USER_ID))
+                if accounts.name_in_use(db,vals[0],uid): raise APIError(409,'That name is taken')
+                try: db.execute('''UPDATE profile SET handle=?,age_group=?,gender=?,teams=?,position=?,shoots=?,bio=?,private=? WHERE id=?''',(*vals,priv,uid))
+                except sqlite3.IntegrityError: raise APIError(409,'That name is taken')
             return self.send_json({'ok':True})
         if path=='/api/visits':
             rid=clean_string(obj,'rink_id',100,True)
@@ -358,7 +453,7 @@ class Handler(BaseHTTPRequestHandler):
             memory=clean_string(obj,'memory',1200)
             with get_db() as db:
                 if not db.execute('SELECT 1 FROM rinks WHERE id=?',(rid,)).fetchone():raise APIError(404,'Rink not found')
-                db.execute('INSERT INTO visits VALUES (?,?,?,?,?,?,?)',(safeid(),rid,USER_ID,d,vt,memory,timestamp))
+                db.execute('INSERT INTO visits VALUES (?,?,?,?,?,?,?)',(safeid(),rid,uid,d,vt,memory,timestamp))
             return self.send_json({'ok':True},201)
         m=re.fullmatch(r'/api/rinks/([^/]+)/(reviews|comments|amenities|hotels)',path)
         if m:
@@ -368,12 +463,12 @@ class Handler(BaseHTTPRequestHandler):
                 if kind=='reviews':
                     v=[number_in(obj,x,1,5) for x in ('stars','ice','locker','atmosphere')]
                     body=clean_string(obj,'body',2500,True)
-                    db.execute('INSERT INTO reviews VALUES (?,?,?,?,?,?,?,?,?)',(safeid(),rid,USER_ID,*v,body,timestamp))
+                    db.execute('INSERT INTO reviews VALUES (?,?,?,?,?,?,?,?,?)',(safeid(),rid,uid,*v,body,timestamp))
                 elif kind=='comments':
                     body=clean_string(obj,'body',1200,True)
                     parent=clean_string(obj,'parent_id',60) or None
                     if parent and not db.execute('SELECT 1 FROM comments WHERE id=? AND rink_id=?',(parent,rid)).fetchone(): raise APIError(400,'Invalid parent comment')
-                    db.execute('INSERT INTO comments VALUES (?,?,?,?,?,?)',(safeid(),rid,USER_ID,parent,body,timestamp))
+                    db.execute('INSERT INTO comments VALUES (?,?,?,?,?,?)',(safeid(),rid,uid,parent,body,timestamp))
                 elif kind=='amenities':
                     field=clean_string(obj,'amenity',32,True)
                     val=clean_string(obj,'value',12,True)
@@ -382,7 +477,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise APIError(400,'Invalid amenity or value')
                     db.execute('''INSERT INTO amenity_votes VALUES (?,?,?,?,?)
                       ON CONFLICT(rink_id,user_id,amenity) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at''',
-                      (rid,USER_ID,field,val,timestamp))
+                      (rid,uid,field,val,timestamp))
                 elif kind=='hotels':
                     name=clean_string(obj,'name',160,True)
                     try:lat=float(obj['lat']);lon=float(obj['lon'])
@@ -400,7 +495,7 @@ class Handler(BaseHTTPRequestHandler):
             with get_db() as db:
                 hotel=db.execute('SELECT * FROM hotels WHERE id=?',(hotel_id,)).fetchone()
                 if not hotel:raise APIError(404,'Hotel not found')
-                db.execute('INSERT INTO hotel_reviews VALUES (?,?,?,?,?,?,?)',(safeid(),hotel['rink_id'],hotel_id,USER_ID,stars,body,timestamp))
+                db.execute('INSERT INTO hotel_reviews VALUES (?,?,?,?,?,?,?)',(safeid(),hotel['rink_id'],hotel_id,uid,stars,body,timestamp))
             return self.send_json({'ok':True},201)
         raise APIError(404,'Unknown endpoint')
 
