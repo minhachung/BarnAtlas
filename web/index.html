@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <meta name="theme-color" content="#040c1a"/>
+  <meta name="description" content="BarnAtlas — every barn. Every road trip. Discover ice rinks, build your hockey passport, and share the real rink intel."/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" rel="stylesheet"/>
+  <link rel="stylesheet" href="/styles.css"/>
+  <link rel="stylesheet" href="/styles3d.css"/>
+  <link rel="stylesheet" href="/theme.css"/>
+  <link rel="stylesheet" href="/scroll3d.css"/>
+  <title>BarnAtlas | Every barn. Every road trip.</title>
+</head>
+<body>
+  <div class="depth-bg" aria-hidden="true"><div class="depth-floor"></div><div class="depth-bokeh far"></div><div class="depth-bokeh near"></div></div>
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="#explore" id="brand-link" aria-label="BarnAtlas home">
+      <span class="brand-mark"><svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><rect x="6" y="11" width="32" height="23" rx="10" stroke="currentColor" stroke-width="2"/><path d="M22 11v23M12 17v11M32 17v11M18 22h8" stroke="currentColor" stroke-width="1.8"/><path d="m12 6 10-4 10 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+      <span class="brand-text">barn<span>atlas</span><small>THE HOCKEY WORLD</small></span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <button data-nav="explore" class="nav-link selected"><span data-icon="compass"></span> Explore</button>
+      <button data-nav="passport" class="nav-link"><span data-icon="ticket"></span> Passport <span class="nav-count" id="nav-passport-count">0</span></button>
+      <button data-nav="reviews" class="nav-link"><span data-icon="messages"></span> Community</button>
+      <button data-nav="profile" class="nav-link"><span data-icon="user"></span> Player card</button>
+    </nav>
+    <div class="topbar-right">
+      <span class="topbar-tag">BETA · V0.3 · 3D</span>
+      <button class="header-add" data-action="add-rink"><span data-icon="plus"></span><span>Add a barn</span></button>
+      <button class="user-chip" data-nav="profile" aria-label="Open your player profile"><span id="rail-avatar">B</span></button>
+    </div>
+  </header>
+  <main class="main"><div id="screen" class="screen"><div class="loading"><span class="loading-disc"></span> Setting up your hockey world…</div></div></main>
+  <footer class="site-footer"><span>© BarnAtlas · Built for the players who know every barn has a story</span><span>Rink & map data © OpenStreetMap contributors · Community-maintained, so coverage is not guaranteed complete</span></footer>
+</div>
+<div id="modal-root"></div><div id="toast-root" aria-live="polite"></div>
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

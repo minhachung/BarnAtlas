@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 820" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="night" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#06142a"/><stop offset=".55" stop-color="#123f7e"/><stop offset="1" stop-color="#3ca9ee"/></linearGradient>
+ <linearGradient id="sheet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#c2eaff"/><stop offset="1" stop-color="#e8f9ff"/></linearGradient>
+ <radialGradient id="spot"><stop stop-color="#77cfff" stop-opacity=".9"/><stop offset="1" stop-color="#77cfff" stop-opacity="0"/></radialGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="14"/></filter>
+ <pattern id="dot" width="21" height="22" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r="1.4" fill="#94d7ff" opacity=".23"/></pattern>
+ <clipPath id="iceclip"><rect x="0" y="0" width="850" height="440" rx="110"/></clipPath>
+</defs>
+<rect width="1400" height="820" fill="url(#night)"/>
+<circle cx="1110" cy="100" r="520" fill="url(#spot)" opacity=".65"/>
+<path d="M-80 400Q500 -20 1420 320" fill="none" stroke="#6ec6ff" stroke-width="8" opacity=".13"/>
+<path d="M-100 440Q500 25 1450 350" fill="none" stroke="#c9edff" stroke-width="7" opacity=".15"/>
+<path d="M-100 480Q500 70 1450 390" fill="none" stroke="#6ec6ff" stroke-width="5" opacity=".12"/>
+<path d="M-100 515Q500 105 1450 430" fill="none" stroke="#91d2fb" stroke-width="5" opacity=".1"/>
+<path d="M-100 555Q500 145 1450 470" fill="none" stroke="#68b3ea" stroke-width="5" opacity=".1"/>
+<rect width="1400" height="820" fill="url(#dot)"/>
+<g opacity=".72"><path d="M90 80h95M205 80h63M1140 590h130" stroke="#7dcfff" stroke-width="3"/><circle cx="1150" cy="650" r="7" fill="#c2edff"/><circle cx="1280" cy="565" r="5" fill="#c2edff"/><path d="M1030 690Q1110 550 1280 565" stroke="#5eb8ff" stroke-width="2" stroke-dasharray="5 9" fill="none"/></g>
+<ellipse cx="830" cy="625" rx="640" ry="265" fill="#031022" opacity=".4" filter="url(#blur)"/>
+<g transform="translate(280 200) rotate(-13 425 220) skewX(-12)">
+ <rect x="-38" y="-38" width="926" height="516" rx="137" fill="#08172a" stroke="#173a67" stroke-width="28"/>
+ <rect x="-20" y="-20" width="890" height="480" rx="126" fill="#759cc8" opacity=".6"/>
+ <rect width="850" height="440" rx="110" fill="url(#sheet)" stroke="#ffffff" stroke-width="9"/>
+ <g clip-path="url(#iceclip)">
+  <rect x="0" y="0" width="850" height="440" fill="#d9f3ff" opacity=".29"/>
+  <path d="M0 220H850" stroke="#c82e58" stroke-width="10" opacity=".9"/>
+  <path d="M210 0V440M640 0V440" stroke="#246eae" stroke-width="9"/>
+  <circle cx="425" cy="220" r="62" fill="none" stroke="#3b7eb8" stroke-width="8"/>
+  <circle cx="425" cy="220" r="6" fill="#205f9c"/>
+  <circle cx="92" cy="122" r="58" fill="none" stroke="#cc4773" stroke-width="6"/>
+  <circle cx="92" cy="318" r="58" fill="none" stroke="#cc4773" stroke-width="6"/>
+  <circle cx="760" cy="122" r="58" fill="none" stroke="#cc4773" stroke-width="6"/>
+  <circle cx="760" cy="318" r="58" fill="none" stroke="#cc4773" stroke-width="6"/>
+  <g fill="#c5274d"><circle cx="92" cy="122" r="6"/><circle cx="92" cy="318" r="6"/><circle cx="760" cy="122" r="6"/><circle cx="760" cy="318" r="6"/></g>
+  <path d="M48 190h34v60H48M802 190h-34v60h34" fill="none" stroke="#427eb4" stroke-width="7"/>
+  <path d="M0 0L850 440" stroke="#ffffff" stroke-width="20" opacity=".14"/>
+  <path d="M-100 80L700 440" stroke="#ffffff" stroke-width="18" opacity=".07"/>
+ </g>
+ <rect x="-18" y="-18" width="886" height="476" rx="125" fill="none" stroke="#f2faff" stroke-width="5" opacity=".8"/>
+</g>
+<path d="M960 118Q1148 30 1320 105" fill="none" stroke="#8fe4ff" stroke-width="3" stroke-dasharray="8 12"/><circle cx="957" cy="119" r="9" fill="#fff"/><circle cx="1320" cy="104" r="7" fill="#46ceff"/>
+</svg>

@@ -1,0 +1,80 @@
+/* BarnAtlas • 3D layer: live arena hero, globe backdrop, tilting cards, passport book, embossed stamps. */
+
+/* --- Hero: live WebGL arena --- */
+.hero{min-height:440px}
+.hero-arena{position:absolute;inset:0 0 0 24%;z-index:0;opacity:0;transition:opacity 1.2s ease}
+.hero-arena.arena-live{opacity:1}
+.hero-arena:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#07192f 0%,#07192fd0 12%,#07192f00 40%)}
+.arena-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+.arena-canvas.dragging{cursor:grabbing}
+.hero:has(.arena-live){background:#07192f}
+.hero:has(.arena-live):before{display:none}
+.hero-copy{pointer-events:none}.hero-copy button{pointer-events:auto}
+.hero-hint{position:absolute;right:40px;top:26px;z-index:2;font-size:9px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#a9dcff;background:#061d3a99;border:1px solid #ffffff33;border-radius:30px;padding:7px 12px;backdrop-filter:blur(6px);opacity:0;transition:opacity .8s 1.6s;pointer-events:none}
+.hero:has(.arena-live) .hero-hint{opacity:1}
+.hero-views{position:absolute;right:40px;bottom:104px;z-index:2;display:none;gap:6px;background:#061d3a99;border:1px solid #ffffff33;border-radius:13px;padding:5px;backdrop-filter:blur(8px)}
+.hero:has(.arena-live) .hero-views{display:flex}
+.hero-views button{border:0;background:transparent;color:#bfe0fb;font-size:10px;font-weight:800;padding:8px 12px;border-radius:9px;letter-spacing:.04em}
+.hero-views button.on{background:#58b7fa;color:#052a59}
+.hero-views button:hover:not(.on){background:#ffffff1f}
+
+/* --- Maps: globe floating in space --- */
+.map-card,.passport-map-wrap{background:radial-gradient(90% 90% at 50% 45%,#123f7d 0%,#081f43 55%,#040d1f 100%)}
+.map-canvas:before,.passport-map:before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.7;
+  background-image:radial-gradient(1px 1px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 31% 72%,#cfeaff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 58% 11%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 77% 63%,#bfe2ff 50%,transparent 51%),radial-gradient(1px 1px at 91% 27%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 44% 90%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 6% 55%,#d9efff 50%,transparent 51%),radial-gradient(1px 1px at 68% 38%,#fff 50%,transparent 51%);
+  background-size:340px 300px,290px 370px,410px 330px,360px 280px,300px 420px,380px 310px,330px 390px,270px 260px}
+.map-view-buttons{display:flex;gap:8px}
+.map-mode-button{border:1px solid #d3e7f6;background:#fff;color:#1f68a8;height:39px;padding:0 13px;border-radius:12px;box-shadow:0 7px 20px #133b6b26;font-size:10px;font-weight:900;letter-spacing:.08em}
+.map-mode-button.on{background:#0f65be;border-color:#0f65be;color:#fff}
+.map-caption{display:none}
+.legend-dot.tower{border-radius:3px;background:linear-gradient(180deg,#5fd0ff,#1f78d8);border-color:#d8efff;height:13px;width:9px}
+.legend-dot.tower.gold{background:linear-gradient(180deg,#ffd58a,#ff9f2e);border-color:#fff3dc}
+
+/* --- Tilting cards with glare --- */
+.profile-preview,.feature-tile,.community-feature,.passport-stats,.hero-badge{transform:perspective(900px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s;will-change:transform}
+.tilting{transition:transform .08s linear,box-shadow .2s!important}
+.feature-tile.tilting,.community-feature.tilting{box-shadow:0 26px 50px #0f3f7a2e;border-color:#8fc8f5}
+.profile-preview.tilting{box-shadow:0 34px 70px #0b2a5860}
+.profile-preview:after,.community-feature:after,.feature-tile:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(420px circle at var(--glare-x,50%) var(--glare-y,50%),#ffffff55,transparent 55%)}
+.feature-tile{position:relative;overflow:hidden}
+.tilting:after{opacity:1}
+.profile-preview.tilting:after{background:radial-gradient(520px circle at var(--glare-x,50%) var(--glare-y,50%),#ffffff40,transparent 50%),linear-gradient(115deg,transparent 30%,#7ff0ff30 42%,#ffb3f530 50%,#fff2a830 58%,transparent 70%);background-size:100% 100%,220% 220%;background-position:0 0,var(--glare-x,50%) var(--glare-y,50%);mix-blend-mode:screen}
+.profile-badge{box-shadow:0 14px 0 -6px #0a2a57,0 22px 34px #0007}
+
+/* --- Rink thumbnails: tiny 3D ice sheets --- */
+.rink-thumb{perspective:260px}
+.rink-thumb:before{transform:rotateX(56deg) rotateZ(-24deg);box-shadow:0 1px 0 #cfeaff,0 2px 0 #b9dcf5,0 3px 0 #a2cbea,0 4px 0 #8cbbe0,0 16px 20px #06224f99;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.rink-thumb:after{transform:rotateX(56deg) rotateZ(-24deg);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.rink-item:hover .rink-thumb:before,.rink-item.active .rink-thumb:before{transform:rotateX(50deg) rotateZ(156deg) translateZ(8px)}
+.rink-item:hover .rink-thumb:after,.rink-item.active .rink-thumb:after{transform:rotateX(50deg) rotateZ(156deg) translateZ(8px)}
+.rink-thumb svg{display:none}
+
+/* --- Passport: a book that opens --- */
+.passport-book{position:relative;flex-shrink:0;width:155px;height:186px;perspective:900px;transform:rotate(7deg);animation:book-float 5s ease-in-out infinite}
+.passport-book .passport-cover,.passport-book-page{position:absolute;inset:0;border-radius:6px 17px 17px 6px}
+.passport-book .passport-cover{transform:none;transform-origin:left center;transition:transform .9s cubic-bezier(.3,.7,.2,1);backface-visibility:hidden;z-index:2;box-shadow:inset 9px 0 0 #0a2147,inset 11px 0 0 #65bfff30,0 25px 45px #0005}
+.passport-book-page{background:linear-gradient(90deg,#d9ecfb 0%,#f8fcff 14%,#f8fcff 100%);color:#0d3a70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:6px 7px 0 -2px #e9f4fd,10px 12px 0 -4px #cfe4f6,0 25px 45px #0005}
+.passport-book-page strong{font:700 54px 'Space Grotesk',sans-serif;letter-spacing:-.06em;color:#1769cf;line-height:1}
+.passport-book-page small{font-size:8px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;color:#6d93b8}
+.passport-book-page i{position:absolute;right:14px;bottom:14px;width:38px;height:38px;border:2px double #2885cc;border-radius:50%;transform:rotate(-14deg);opacity:.55}
+.passport-book:hover .passport-cover,.passport-book:focus-within .passport-cover{transform:rotateY(-150deg)}
+@keyframes book-float{0%,100%{transform:rotate(7deg) translateY(0)}50%{transform:rotate(5deg) translateY(-9px)}}
+
+/* --- Stamps: pressed into the page, flip on hover --- */
+.stamp-entry{perspective:500px}
+.stamp-seal{box-shadow:inset 0 2px 5px #1768b040,0 1px 0 #fff;animation:stamp-press .7s cubic-bezier(.2,1.4,.4,1) both;transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.stamp-entry:nth-child(odd) .stamp-seal{animation-delay:.08s}.stamp-entry:nth-child(3n) .stamp-seal{animation-delay:.16s}
+.stamp-entry:hover .stamp-seal{transform:rotate(-11deg) rotateY(360deg) scale(1.08)}
+@keyframes stamp-press{0%{opacity:0;transform:rotate(-30deg) scale(2.4) translateZ(120px)}60%{opacity:1}100%{opacity:1;transform:rotate(-11deg) scale(1)}}
+.passport-stat strong{text-shadow:0 2px 0 #cfe6fa,0 4px 0 #b6d6f2,0 9px 14px #1a5fa833}
+
+/* --- Small depth touches --- */
+.hero-badge strong{text-shadow:0 2px 0 #1b5e9e,0 4px 0 #0f4580,0 10px 18px #0008}
+.filter-pill{transition:transform .15s,box-shadow .15s}.filter-pill:hover{transform:translateY(-2px);box-shadow:0 8px 16px #1558a022}
+.filter-pill.on{box-shadow:0 4px 0 #0a4a90,0 12px 20px #0f65be40;transform:translateY(-2px)}
+.detail-overlay{box-shadow:0 34px 90px #04142e80}
+
+@media(max-width:820px){.hero-views{right:16px;bottom:16px}.hero-arena{inset:38% 0 0 0}.hero-arena:after{background:linear-gradient(180deg,#07192f 0%,#07192f00 40%)}.hero{min-height:560px;align-items:flex-start}.hero-hint{display:none}}
+@media(max-width:560px){.passport-book{width:96px;height:120px;transform:rotate(8deg) translate(6px,30px);animation:none}.passport-book-page strong{font-size:34px}.passport-book .passport-cover{transform:none}}
+@media(prefers-reduced-motion:reduce){.passport-book,.stamp-seal{animation:none}.passport-book .passport-cover,.rink-thumb:before,.rink-thumb:after,.stamp-seal{transition:none}}
+.list-more{padding:16px 18px;font-size:10px;color:#7f9cb8;line-height:1.6;text-align:center;background:#f6fbff}
