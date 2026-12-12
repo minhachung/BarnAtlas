@@ -32,6 +32,12 @@ Anyone can browse the map, reviews and community feed. Stamping a barn, reviewin
 - An account can be deleted from the player-card page, which removes its stamps, reviews, comments and reports.
 - **Not included yet:** password reset (needs an email service), email verification, age-gating or parental consent, and content moderation. Do these before inviting the public, especially younger players.
 
+## Publish a free demo on Render
+
+`render.yaml` describes one free Docker web service. On [Render](https://dashboard.render.com/), choose **New → Blueprint**, pick this repository and deploy. The Docker build loads every rink from `data/osm_rinks_cache.json`, so the site starts with the full map.
+
+Free Render instances sleep after 15 minutes without visitors (the next visit takes about a minute) and have no disk: **accounts, stamps and reviews are wiped whenever the service sleeps, restarts or redeploys.** Treat it as a demo link, not a place to keep anyone's data.
+
 ## Run the app
 
 Requires **Python 3.10+**. The web app and database server have **no mandatory pip or npm packages**.

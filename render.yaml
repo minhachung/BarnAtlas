@@ -1,0 +1,11 @@
+# Render Blueprint: one free Docker web service. Free instances have no disk, so accounts,
+# stamps and reviews are lost whenever the service sleeps or redeploys; the rinks are baked in.
+services:
+  - type: web
+    name: barnatlas
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/stats
+    envVars:
+      - key: BARNATLAS_TRUST_PROXY
+        value: "1"
